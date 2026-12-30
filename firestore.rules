@@ -1,14 +1,108 @@
 rules_version = '2';
-service cloud.firestore { match /databases/{d}/documents {
-  match /users/{u} { allow read: if request.auth != null; allow write: if request.auth.uid == u;
-    match /logs/{l} { allow read, write: if request.auth.uid == u; } }
-  match /activations/{u} { allow read, create: if request.auth.uid == u; }
-  match /groups/{g} {
-    allow read: if request.auth != null;
-    allow create: if request.auth.uid == request.resource.data.ownerId;
-    allow update: if request.auth != null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']);
-    match /messages/{m} {
-      allow read: if request.auth.uid in get(/databases/$(d)/documents/groups/$(g)).data.members;
-      allow create: if request.auth.uid in get(/databases/$(d)/documents/groups/$(g)).data.members
-                    && request.resource.data.uid == request.auth.uid;
-    } } } }
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function group(g) { return get(/databases/$(db)/documents/groups/$(g)).data; }
+    function friendship(f) { return get(/databases/$(db)/documents/friendships/$(f)).data; }
+    function text() { return request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500; }
+
+    // Limite de pedidos: 1 mensagem por segundo e 1 pagamento a cada 10 segundos, por pessoa.
+    function now(kind) { return getAfter(/databases/$(db)/documents/limits/$(me())).data[kind] == request.time; }
+    function gap(kind, secs) {
+      return !(kind in request.resource.data)
+        || (resource != null && kind in resource.data && request.resource.data[kind] == resource.data[kind])
+        || (request.resource.data[kind] == request.time
+          && (resource == null || !(kind in resource.data) || request.time > resource.data[kind] + duration.value(secs, 's')));
+    }
+    match /limits/{u} {
+      allow read: if signed() && me() == u;
+      allow create, update: if signed() && me() == u && request.resource.data.keys().hasOnly(['msg', 'pay'])
+        && (resource == null || request.resource.data.keys().hasAll(resource.data.keys()))
+        && gap('msg', 1) && gap('pay', 10);
+    }
+
+    // Dados privados: peso, altura, metas e registos. Só o próprio os vê.
+    match /users/{u} {
+      allow read, write: if signed() && me() == u;
+      match /logs/{l} { allow read, write: if signed() && me() == u; }
+    }
+
+    // O que os outros podem ver: nome, @ e sequências. Nunca o peso nem a altura.
+    match /profiles/{u} {
+      allow read: if signed();
+      allow create, update: if signed() && me() == u
+        && request.resource.data.keys().hasOnly(['name', 'username', 'color', 'streaks', 'lastDay', 'updatedAt'])
+        && request.resource.data.name.size() <= 40;
+      allow delete: if signed() && me() == u;
+    }
+    match /usernames/{n} {
+      allow get: if signed();
+      allow create: if signed() && request.resource.data.uid == me();
+      allow delete: if signed() && resource.data.uid == me();
+    }
+
+    // Pagamento simulado: a chave é sempre a mesma.
+    match /activations/{u} {
+      allow read, delete: if signed() && me() == u;
+      allow create, update: if signed() && me() == u && request.resource.data.key == 'FITUPTOGETHER'
+        && request.resource.data.keys().hasOnly(['key', 'active', 'plan', 'createdAt', 'trialEnds'])
+        && now('pay');
+    }
+
+    match /friendships/{f} {
+      allow read: if signed() && (resource == null || me() in resource.data.uids);
+      allow create: if signed() && me() in request.resource.data.uids
+        && request.resource.data.uids.size() == 2
+        && f == request.resource.data.uids[0] + '_' + request.resource.data.uids[1]
+        && request.resource.data.from == me() && request.resource.data.status == 'pending';
+      allow update: if signed() && me() in resource.data.uids
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'last'])
+        && (request.resource.data.status == resource.data.status
+          || (request.resource.data.status == 'accepted' && resource.data.from != me()));
+      allow delete: if signed() && me() in resource.data.uids;
+      match /messages/{m} {
+        allow read: if signed() && me() in friendship(f).uids;
+        allow create: if signed() && me() in friendship(f).uids && friendship(f).status == 'accepted'
+          && request.resource.data.uid == me() && text() && now('msg');
+        allow delete: if signed() && resource.data.uid == me();
+      }
+    }
+
+    match /groups/{g} {
+      allow read: if signed() && (resource == null || me() in resource.data.members || resource.data.visibility == 'public');
+      allow create: if signed() && request.resource.data.ownerId == me() && request.resource.data.members == [me()]
+        && request.resource.data.name.size() <= 40;
+      allow update: if signed() && (
+        // o dono muda as definições e pode tirar pessoas, mas não as pode meter à força
+        (resource.data.ownerId == me() && request.resource.data.ownerId == me()
+          && resource.data.members.toSet().hasAll(request.resource.data.members))
+        // cada pessoa só se mete ou tira a si própria
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+          && ((request.resource.data.members.toSet().difference(resource.data.members.toSet()) == [me()].toSet()
+                && resource.data.members.toSet().difference(request.resource.data.members.toSet()).size() == 0)
+            || (resource.data.members.toSet().difference(request.resource.data.members.toSet()) == [me()].toSet()
+                && request.resource.data.members.toSet().difference(resource.data.members.toSet()).size() == 0)))
+        // a última mensagem aparece na lista de grupos
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last']) && me() in resource.data.members));
+      allow delete: if signed() && resource.data.ownerId == me();
+      match /messages/{m} {
+        allow read: if signed() && me() in group(g).members;
+        allow create: if signed() && me() in group(g).members && request.resource.data.uid == me() && text() && now('msg')
+          && (group(g).get('post', 'all') == 'all' || group(g).ownerId == me());
+        allow delete: if signed() && (resource.data.uid == me() || group(g).ownerId == me());
+      }
+      match /progress/{u} {
+        allow read: if signed() && me() in group(g).members;
+        allow write: if signed() && me() == u && me() in group(g).members;
+      }
+    }
+    // Código de convite dos grupos privados
+    match /codes/{c} {
+      allow get: if signed();
+      allow create: if signed() && request.resource.data.ownerId == me();
+      allow delete: if signed() && resource.data.ownerId == me();
+    }
+    match /reports/{r} { allow create: if signed() && request.resource.data.by == me(); }
+  }
+}

@@ -1,10 +1,43 @@
 # FitUpTogether
-Web app mobile-first (Vite + Firebase Auth/Firestore + Open Food Facts).
-## Correr
-npm install && npm run dev
-## Deploy
-Importar o repositório no Vercel (Framework: Vite). Cada push em `main` publica.
-## Firestore
-Copiar `firestore.rules` para Firebase Console > Firestore > Regras.
-## Chave de ativação (simulada)
-FITUPTOGETHER
+
+App web, feita primeiro para telemóvel, para registar comida, água, treino, passos e peso, e manter a sequência com amigos. Projeto académico do ISLA Gaia.
+
+Ao vivo: https://fituptogether.github.io/app/
+Demonstração sem conta: https://fituptogether.github.io/app/?demo=1
+
+## Como se entra
+
+1. Apresentação e conta (Google ou email).
+2. Plano e pagamento **simulado**. Aceita qualquer número com formato de cartão. Os dados do cartão não saem do ecrã nem são guardados. `4000 0000 0000 0002` mostra um cartão recusado.
+3. A ativação fica em `activations/{uid}` com a chave `FITUPTOGETHER`.
+4. Perguntas e metas. Quem já pagou entra direto na app.
+
+## Ficheiros
+
+| Ficheiro | O que faz |
+|---|---|
+| `src/main.js` | Decide que ecrã abre |
+| `src/flow.js` | Apresentação, conta, pagamento e perguntas |
+| `src/app.js` | Hoje, Grupos, Amigos, Atividade e Perfil |
+| `src/calc.js` | Metas, sequências, medalhas e desafios |
+| `src/foods.js` | Alimentos portugueses e pesquisa no Open Food Facts |
+| `src/firebase.js` | Ligação ao Firebase |
+| `src/demo.js` | Dados de faz de conta para a demonstração |
+| `firestore.rules` | Quem pode ler e escrever, e limite de pedidos |
+
+## Correr no computador
+
+    npm install
+    npm run dev
+    npm test
+
+Cada alteração no ramo `main` é publicada sozinha no GitHub Pages.
+
+## Firebase
+
+As regras de `firestore.rules` têm de ser publicadas em Firestore Database, Regras.
+Limites: 1 mensagem por segundo e 1 pagamento a cada 10 segundos por pessoa. No ecrã de pagamento há ainda 5 tentativas a cada 10 minutos.
+
+## Créditos
+
+Ícones Fluent Emoji (Microsoft, MIT) e Phosphor (MIT). Letra Nunito (OFL). Produtos do Open Food Facts (ODbL).
