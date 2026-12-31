@@ -5,13 +5,17 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/vecs.mjs && vite build",
     "preview": "vite preview",
-    "test": "node --test test/calc.test.js"
+    "test": "node --test test/calc.test.js test/coach.test.js"
   },
   "dependencies": {
     "@fontsource-variable/nunito": "^5.1.0",
+    "barcode-detector": "^3.2.6",
     "firebase": "^10.14.1"
+  },
+  "optionalDependencies": {
+    "@huggingface/transformers": "3.8.1"
   },
   "devDependencies": {
     "vite": "^5.4.10"

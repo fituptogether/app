@@ -26,19 +26,31 @@ service cloud.firestore {
     match /users/{u} {
       allow read, write: if signed() && me() == u;
       match /logs/{l} { allow read, write: if signed() && me() == u; }
+      // Um documento por mês com todos os registos. No máximo uma gravação a cada 2 segundos.
+      match /months/{m} {
+        allow read, delete: if signed() && me() == u;
+        allow create: if signed() && me() == u && request.resource.data.at == request.time;
+        allow update: if signed() && me() == u && request.resource.data.at == request.time
+          && request.time > resource.data.at + duration.value(2, 's') && request.resource.data.items.size() <= 3000;
+      }
     }
 
     // O que os outros podem ver: nome, @ e sequências. Nunca o peso nem a altura.
     match /profiles/{u} {
       allow read: if signed();
       allow create, update: if signed() && me() == u
-        && request.resource.data.keys().hasOnly(['name', 'username', 'color', 'streaks', 'lastDay', 'updatedAt'])
-        && request.resource.data.name.size() <= 40;
+        && request.resource.data.keys().hasOnly(['name', 'username', 'color', 'streaks', 'medals', 'updatedAt'])
+        && request.resource.data.name.size() <= 40
+        // o @ tem de ser o que a pessoa reservou e nunca muda
+        && get(/databases/$(db)/documents/usernames/$(request.resource.data.username)).data.uid == me()
+        && (resource == null || resource.data.username == request.resource.data.username);
       allow delete: if signed() && me() == u;
     }
+    // Um @ só pode ser de uma pessoa: criar por cima de outro é recusado.
     match /usernames/{n} {
       allow get: if signed();
-      allow create: if signed() && request.resource.data.uid == me();
+      allow create: if signed() && request.resource.data.uid == me()
+        && !exists(/databases/$(db)/documents/profiles/$(me()));
       allow delete: if signed() && resource.data.uid == me();
     }
 
@@ -57,7 +69,7 @@ service cloud.firestore {
         && f == request.resource.data.uids[0] + '_' + request.resource.data.uids[1]
         && request.resource.data.from == me() && request.resource.data.status == 'pending';
       allow update: if signed() && me() in resource.data.uids
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'last'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'last', 'days', 'run', 'runDay', 'best'])
         && (request.resource.data.status == resource.data.status
           || (request.resource.data.status == 'accepted' && resource.data.from != me()));
       allow delete: if signed() && me() in resource.data.uids;

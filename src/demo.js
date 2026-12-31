@@ -1,6 +1,6 @@
 // Base de dados de faz de conta, só neste browser. Abre com ?demo=1 para mostrar a app sem criar conta.
 import { iso, shift, monday } from "./calc.js";
-const KEY = "fut-demo-3";
+const KEY = "fut-demo-4";
 let D, subs = new Set(), userCb;
 const load = () => { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; } };
 const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(D)); } catch { /* sem espaço: fica só em memória */ } };
@@ -9,7 +9,7 @@ const uid = () => Math.random().toString(36).slice(2, 12);
 const U = "union", R = "remove";
 const apply = (old, data, merge) => {
   const out = merge ? { ...old } : {};
-  for (const [k, v] of Object.entries(data)) out[k] = v?.__ === U ? [...new Set([...(old?.[k] || []), ...v.v])] : v?.__ === R ? (old?.[k] || []).filter((x) => !v.v.includes(x)) : v;
+  for (const [k, v] of Object.entries(data)) if (k === "items") { out.items = { ...(old?.items || {}) }; for (const [i, x] of Object.entries(v)) if (x?.__ === "gone") delete out.items[i]; else out.items[i] = x; } else out[k] = v?.__ === U ? [...new Set([...(old?.[k] || []), ...v.v])] : v?.__ === R ? (old?.[k] || []).filter((x) => !v.v.includes(x)) : v;
   return out;
 };
 const rows = (path, o = {}) => {
@@ -23,7 +23,7 @@ const wait = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 function seed(fresh) {
   const t = iso(), now = Date.now(), docs = {}, me = "eu";
   const people = [["ines", "Inês Rocha", 12], ["tiago", "Tiago Matos", 7], ["marta", "Marta Lopes", 21], ["rui", "Rui Pinto", 3]];
-  for (const [id, name, s] of people) { docs[`profiles/${id}`] = { name, username: id, streaks: { water: s, ex: Math.max(1, s - 4), food: s }, lastDay: t }; docs[`usernames/${id}`] = { uid: id }; }
+  for (const [id, name, s] of people) { docs[`profiles/${id}`] = { name, username: id, medals: { water: s > 13 ? 3 : s > 6 ? 2 : 1, ex: s > 10 ? 2 : 1, food: s > 13 ? 3 : 1, social: 1 }, streaks: { water: s, ex: Math.max(1, s - 4), food: s }, lastDay: t }; docs[`usernames/${id}`] = { uid: id }; }
   const mk = monday(t);
   const g = (id, name, cat, members, challenge, extra = {}) => { docs[`groups/${id}`] = { name, desc: extra.desc || "", cat, visibility: "public", ownerId: members[0], members, post: "all", challenge, createdAt: now - 9e8, ...extra }; };
   g("g1", "Corrida ao fim do dia", "Corrida", ["ines", me, "tiago", "marta"], { type: "km", goal: 20 }, { desc: "Saímos às 19h, cada um ao seu ritmo.", last: { text: "Hoje deu 5 km certinhos", name: "Inês", at: now - 36e5 } });
@@ -34,15 +34,15 @@ function seed(fresh) {
   [["tiago", "Tiago", "Quem vem hoje?"], ["marta", "Marta", "Eu! Levo água para todos"], ["ines", "Inês", "Hoje deu 5 km certinhos"]].forEach(([u, name, text], i) => { docs[`groups/g1/messages/m${i}`] = { uid: u, name, text, createdAt: now - 72e5 + i * 18e5 }; });
   if (!fresh) {
     Object.assign(docs, {
-      [`users/${me}`]: { name: "Afonso Silva", username: "afonso", weight: 74, startWeight: 77, height: 178, birth: 2004, sex: "m", activity: "media", goal: "ganhar", metrics: ["water", "ex", "food"], consentAt: now, createdAt: now - 12e8, remind: { on: false, every: 2, until: 21 } },
+      [`users/${me}`]: { name: "Afonso Silva", username: "afonso", weight: 74, startWeight: 77, height: 178, birth: 2004, sex: "m", activity: "media", goal: "ganhar", v: 2, talk: { n: 4, day: shift(t, -1) }, metrics: ["water", "ex", "food"], consentAt: now, createdAt: now - 12e8, remind: { on: false, every: 2, until: 21 } },
       [`profiles/${me}`]: { name: "Afonso Silva", username: "afonso", streaks: {}, color: "#12b85a" }, [`usernames/afonso`]: { uid: me },
       [`activations/${me}`]: { key: "FITUPTOGETHER", active: true, plan: "trial", createdAt: now - 864e5, trialEnds: now + 6 * 864e5 },
-      "friendships/eu_ines": { uids: ["eu", "ines"], from: "ines", status: "accepted", last: { text: "Bora correr amanhã?", name: "Inês", at: now - 5e6 } },
+      "friendships/eu_ines": { uids: ["eu", "ines"], from: "ines", status: "accepted", run: 12, best: 12, runDay: shift(t, -1), days: { eu: shift(t, -1), ines: t }, last: { text: "Bora correr amanhã?", name: "Inês", at: now - 5e6 } },
       "friendships/eu_marta": { uids: ["eu", "marta"], from: "eu", status: "accepted" },
       "friendships/eu_rui": { uids: ["eu", "rui"], from: "rui", status: "pending" },
       "friendships/eu_ines/messages/a": { uid: "ines", name: "Inês", text: "Bora correr amanhã?", createdAt: now - 5e6 },
     });
-    let n = 0; const log = (d, o) => { docs[`users/${me}/logs/l${n++}`] = { date: d, createdAt: now - n * 1000, ...o }; };
+    let n = 0; const log = (d, o) => { const m = d.slice(0, 7), k = `users/${me}/months/${m}`; (docs[k] ||= { m, items: {} }).items[`l${n++}`] = { date: d, createdAt: now - n * 1000, ...o }; };
     for (let i = 24; i >= 0; i--) {
       const d = shift(t, -i), off = i === 13 || i === 14;
       if (off) continue;
@@ -64,6 +64,7 @@ D = load(); if (!D || D.fresh !== fresh) { D = { ...seed(fresh), fresh }; save()
 const setUser = (u) => { D.user = u; save(); userCb?.(u); };
 
 export const store = {
+  gone: () => ({ __: "gone" }),
   demo: true, now: () => Date.now(), union: (...v) => ({ __: U, v }), remove: (...v) => ({ __: R, v }),
   onUser: (cb) => { userCb = cb; setTimeout(() => cb(D.user), 0); },
   google: async () => { await wait(); setUser({ uid: "eu", email: "demo@fituptogether.pt", name: "Afonso Silva", verified: true }); },

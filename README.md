@@ -20,6 +20,11 @@ Demonstração sem conta: https://fituptogether.github.io/app/?demo=1
 | `src/flow.js` | Apresentação, conta, pagamento e perguntas |
 | `src/app.js` | Hoje, Grupos, Amigos, Atividade e Perfil |
 | `src/calc.js` | Metas, sequências, medalhas e desafios |
+| `src/journal.js` | Guarda os registos poupando a base de dados |
+| `src/medals.js` | Desenho das insígnias |
+| `src/coach.js` | Frases de motivação |
+| `src/share.js` | Cartões para partilhar |
+| `src/camera.js` | Códigos de barras, QR e fotografia do prato |
 | `src/foods.js` | Alimentos portugueses e pesquisa no Open Food Facts |
 | `src/firebase.js` | Ligação ao Firebase |
 | `src/demo.js` | Dados de faz de conta para a demonstração |
@@ -36,8 +41,14 @@ Cada alteração no ramo `main` é publicada sozinha no GitHub Pages.
 ## Firebase
 
 As regras de `firestore.rules` têm de ser publicadas em Firestore Database, Regras.
+Os registos ficam num documento por mês e são gravados em conjunto, no máximo a cada 5 segundos.
+Cada @ é único: fica reservado em `usernames` e não pode mudar.
 Limites: 1 mensagem por segundo e 1 pagamento a cada 10 segundos por pessoa. No ecrã de pagamento há ainda 5 tentativas a cada 10 minutos.
+
+## Fotografia do prato
+
+Ao publicar, `scripts/vecs.mjs` prepara a lista de alimentos. O reconhecimento corre no telemóvel de cada pessoa e a foto não é enviada.
 
 ## Créditos
 
-Ícones Fluent Emoji (Microsoft, MIT) e Phosphor (MIT). Letra Nunito (OFL). Produtos do Open Food Facts (ODbL).
+Insígnias e mascote próprias. Ícones Fluent Emoji (Microsoft, MIT) e Phosphor (MIT). Letra Nunito (OFL). Produtos do Open Food Facts (ODbL). Modelo de imagem MobileCLIP, da Apple.

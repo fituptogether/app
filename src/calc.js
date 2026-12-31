@@ -25,7 +25,7 @@ export function targets(p, year = new Date().getFullYear()) {
   const keep = bmr * (ACTIVITY[p.activity]?.[0] || 1.375);
   const bmi = kg / (cm / 100) ** 2;
   let goal = p.goal, note = "";
-  if (goal === "perder" && age < 18) { goal = "manter"; note = "Até aos 18 anos não calculamos défice. Fala com um médico se quiseres perder peso."; }
+  if (goal === "perder" && age < 18) { goal = "manter"; note = "Ainda estás a crescer, por isso até aos 18 anos a tua meta é manter e não cortar calorias."; }
   else if (goal === "perder" && bmi < 18.5) { goal = "manter"; note = "O teu peso já está abaixo do habitual para a tua altura. Mostramos a meta para o manteres."; }
   let kcal = keep;
   if (goal === "perder") kcal = keep - Math.min(500, keep * 0.15);
@@ -75,15 +75,30 @@ export function sumDay(logs) {
 }
 
 export const METRICS = { water: "Água", ex: "Treino", food: "Refeições" };
-export const LEVELS = [[3, "Bronze"], [7, "Prata"], [30, "Ouro"]];
-/** Conquistas: cada família tem três níveis. */
-export function badges({ act = {}, totals = {}, friends = 0, groups = 0 }) {
-  const out = [];
-  for (const k of Object.keys(METRICS)) out.push({ key: k, name: { water: "Hidratação", ex: "Treino", food: "Registo" }[k], unit: "dias seguidos", value: best(act[k] || []), steps: [3, 7, 30] });
-  out.push({ key: "days", name: "Presença", unit: "dias ativos", value: new Set(Object.values(act).flat()).size, steps: [5, 25, 100] });
-  out.push({ key: "social", name: "Comunidade", unit: "amigos e grupos", value: friends + groups, steps: [1, 5, 10] });
-  out.push({ key: "min", name: "Resistência", unit: "minutos de treino", value: totals.min || 0, steps: [60, 600, 3000] });
-  return out.map((b) => ({ ...b, level: b.steps.filter((s) => b.value >= s).length }));
+const S6 = [3, 7, 14, 30, 60, 100];
+/** Temas das medalhas: metas e nome de cada nível. */
+export const SETS = {
+  water: { name: "Hidratação", unit: "dias seguidos a beber água", steps: S6, titles: ["Primeiras gotas", "Nascente", "Riacho", "Rio", "Maré alta", "Oceano"] },
+  ex: { name: "Treino", unit: "dias seguidos a mexer-te", steps: S6, titles: ["Faísca", "Aquecimento", "Bom ritmo", "Força", "Titã", "Lenda"] },
+  food: { name: "Alimentação", unit: "dias seguidos a registar refeições", steps: S6, titles: ["Semente", "Rebento", "Folha nova", "Horta", "Colheita", "Pomar"] },
+  days: { name: "Presença", unit: "dias ativos", steps: [5, 15, 30, 60, 120, 365], titles: ["Chegada", "Rotina", "Hábito", "Pilar", "Rocha", "Um ano inteiro"] },
+  social: { name: "Comunidade", unit: "amigos e grupos", steps: [1, 3, 5, 10], titles: ["Olá!", "Equipa", "Claque", "Comunidade"] },
+  min: { name: "Resistência", unit: "minutos de treino", steps: [60, 300, 600, 1500, 3000, 6000], titles: ["1.ª hora", "5 horas", "10 horas", "25 horas", "50 horas", "100 horas"] },
+  chat: { name: "Conversas", unit: "dias seguidos a falar com um amigo", steps: S6, titles: ["Olá outra vez", "Boa conversa", "Parceria", "Inseparáveis", "Elo forte", "Amizade de ferro"] },
+  group: { name: "Participação", unit: "dias a participar em grupos", steps: [1, 5, 15, 30, 60, 100], titles: ["Primeira palavra", "Voz ativa", "Animador", "Motivador", "Capitão", "Porta-bandeira"] },
+};
+export function badges({ act = {}, totals = {}, friends = 0, groups = 0, chat = 0, talk = 0 }) {
+  const v = { water: best(act.water || []), ex: best(act.ex || []), food: best(act.food || []), days: new Set(Object.values(act).flat()).size, social: friends + groups, min: totals.min || 0, chat, group: talk };
+  return Object.entries(SETS).map(([key, b]) => ({ key, ...b, value: v[key], level: b.steps.filter((s) => v[key] >= s).length }));
+}
+
+/** Dias seguidos em que os dois amigos escreveram. Mantém-se até ao fim do dia seguinte. */
+export const chatRun = (f, today = iso()) => f.runDay === today || f.runDay === shift(today, -1) ? f.run || 0 : 0;
+export function chatNext(f, me, today = iso()) {
+  const days = { ...(f.days || {}), [me]: today };
+  if (f.runDay === today || !f.uids.every((u) => days[u] === today)) return { days };
+  const run = f.runDay === shift(today, -1) ? (f.run || 0) + 1 : 1;
+  return { days, run, runDay: today, best: Math.max(f.best || 0, run) };
 }
 
 export const CHALLENGES = {

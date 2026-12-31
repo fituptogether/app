@@ -6,7 +6,7 @@ import {
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, getDocs, setDoc,
   updateDoc, addDoc, deleteDoc, query, where, orderBy, limit, onSnapshot, serverTimestamp, arrayUnion, arrayRemove,
-  Timestamp, writeBatch,
+  Timestamp, writeBatch, deleteField,
 } from "firebase/firestore";
 
 // Estas chaves são públicas por natureza: quem protege os dados são as regras do Firestore.
@@ -45,6 +45,7 @@ export const store = {
   now: () => serverTimestamp(),
   union: (...v) => arrayUnion(...v),
   remove: (...v) => arrayRemove(...v),
+  gone: () => deleteField(),
   onUser: (cb) => onAuthStateChanged(auth, (u) => cb(user(u))),
   google: async () => {
     const p = new GoogleAuthProvider();

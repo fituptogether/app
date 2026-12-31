@@ -1,9 +1,9 @@
 import "@fontsource-variable/nunito/wght.css";
 import "./style.css";
 import { S, setStore, store, mem } from "./state.js";
-import { splash, onboarding, auth, plan, setup } from "./flow.js";
+import { TAKEN, splash, leave, onboarding, auth, plan, setup } from "./flow.js";
 import { startApp, stopApp } from "./app.js";
-import { $, root, mascot, message, toast } from "./ui.js";
+import { $, root, mascot, message, toast, oops } from "./ui.js";
 import { handle } from "./calc.js";
 
 splash();
@@ -14,7 +14,7 @@ let turn = 0;
 store.onUser(async (u) => {
   const mine = ++turn;
   stopApp(); S.user = u; S.me = null; S.sub = null;
-  if (!u) return mem.get("seen") || demo && location.search.includes("novo") === false ? auth("in") : onboarding();
+  if (!u) { splash(); await leave(); if (mine !== turn) return; return mem.get("seen") || demo && location.search.includes("novo") === false ? auth("in") : onboarding(); }
   splash();
   try {
     const [me, sub] = await Promise.all([store.get(`users/${u.uid}`), store.get(`activations/${u.uid}`)]);
@@ -22,6 +22,7 @@ store.onUser(async (u) => {
     // Contas da primeira versão guardavam o pagamento no próprio utilizador
     S.sub = sub ? { ...sub, active: sub.active !== false } : (me?.active ? { active: true, plan: me.plan || "trial", createdAt: me.paidAt || Date.now(), trialEnds: (me.paidAt || Date.now()) + 7 * 864e5 } : null);
     S.me = me;
+    await leave(); if (mine !== turn) return;
     route();
   } catch (e) { if (mine === turn) broken(e); }
 });
@@ -36,8 +37,10 @@ const old = (m) => m ? { ...Object.fromEntries(Object.entries({ name: m.name || 
 
 async function finish(a) {
   const uid = S.user.uid, now = Date.now(), before = S.me || {};
-  if (!(await store.get(`usernames/${a.username}`))) await store.set(`usernames/${a.username}`, { uid });
-  const me = { ...a, startWeight: before.startWeight || a.weight, consentAt: now, createdAt: before.createdAt || now, remind: { on: false, every: 2, until: 21 } };
+const taken = await store.get(`usernames/${a.username}`);
+  if (!taken) { try { await store.set(`usernames/${a.username}`, { uid }); } catch (e) { throw e.code === "permission-denied" ? oops(TAKEN) : e; } }
+  else if (taken.uid !== uid) throw oops(TAKEN);
+  const me = { ...a, startWeight: before.startWeight || a.weight, consentAt: now, createdAt: before.createdAt || now, v: before.v || 2, seen: before.seen || {}, remind: { on: false, every: 2, until: 21 } };
   await store.set(`users/${uid}`, me, true);
   await store.set(`profiles/${uid}`, { name: a.name, username: a.username, streaks: {}, updatedAt: now });
   S.me = { ...before, ...me }; location.hash = "hoje"; startApp(true);
