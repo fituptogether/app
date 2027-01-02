@@ -14,7 +14,7 @@ const SLIDES = [
   ["Em grupo<br>custa menos.", "Junta amigos, entra em grupos e façam o mesmo desafio na mesma semana.", `
     <div class="art a2"><div class="bub b1">Quem corre hoje?</div><div class="bub b2 mine">Eu! Às 19h</div><div class="tile rank">
     <p><i style="--c:#ff8a1f">I</i>Inês<b>14 km</b></p><p class="you"><i style="--c:#12b85a">T</i>Tu<b>12 km</b></p><p><i style="--c:#7a5cff">M</i>Marta<b>11 km</b></p></div><img src="${mascot}" alt=""></div>`],
-  ["Um dia<br>de cada vez.", "Cada dia registado aumenta a tua sequência. Aos 3, 7 e 30 dias ganhas medalhas.", `
+  ["Um dia<br>de cada vez.", "Cada dia registado aumenta a tua sequência. Aos 3, 7 e 30 dias ganhas insígnias.", `
     <div class="art a3">${em("fire", 168)}<b class="big">7</b><div class="wk">${["S", "T", "Q", "Q", "S", "S", "D"].map((d) => `<i>${d}${ic("check", 14)}</i>`).join("")}</div></div>`],
 ];
 export function onboarding(i = 0) {
@@ -133,9 +133,8 @@ export function checkout(p, next) {
 }
 function paid(sub, next) {
   root().innerHTML = `<main class="ok"><div class="tick">${ic("check", 54)}</div><h1>${sub.plan === "trial" ? "Os teus 7 dias começaram" : "Pagamento validado"}</h1>
-    <p>Foi um pagamento simulado. A tua conta ficou ativa com esta chave:</p><button class="keyb" data-copy>${em("key", 26)}<b>${KEY}</b>${ic("copy", 18)}</button>
+    <p>A tua conta já está ativa, não tens de fazer mais nada. Foi um pagamento simulado: ninguém te cobrou nada.</p>
     <button class="btn" data-next>Entrar na app</button></main>`;
-  $("[data-copy]").onclick = async () => { try { await navigator.clipboard.writeText(KEY); toast("Chave copiada"); } catch { toast(`Chave: ${KEY}`); } };
   $("[data-next]").onclick = next;
 }
 
@@ -182,7 +181,7 @@ export function setup(d, save) {
   draw();
 }
 const TIPS = [
-  "3 dias seguidos já te dão a primeira medalha de bronze.",
+  "3 dias seguidos já te dão a primeira insígnia.",
   "Os desafios dos grupos recomeçam todas as segundas-feiras.",
   "O teu peso e a tua altura só tu é que vês.",
   "Um copo de água regista-se com um toque.",

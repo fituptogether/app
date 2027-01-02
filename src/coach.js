@@ -31,7 +31,7 @@ export function coach(x) {
   const s = x.streaks || {}, g = FOOD[x.goal] ? x.goal : "manter";
   if (x.gap >= 2 && x.gap < 400) return { k: "days", t: `Que bom ver-te de volta! ${d(x.gap)} de pausa não apagam o que já fizeste. Recomeça com um copo de água.` };
   if (x.hour >= 20 && x.kcal > 0 && x.kcal < x.target * 0.6) return { k: "food", t: `Ainda tens margem para comer hoje. Comer o suficiente também faz parte do plano.` };
-  if (x.near) return { k: x.near.key, t: `Falta só ${x.near.left === 1 ? "1 dia" : d(x.near.left)} para a medalha “${x.near.title}”. Estás quase lá!` };
+  if (x.near) return { k: x.near.key, t: `Falta só ${x.near.left === 1 ? "1 dia" : d(x.near.left)} para a insígnia “${x.near.title}”. Estás quase lá!` };
   const l = [];
   if (s.food >= 3) l.push({ k: "food", t: pick(FOOD[g], x.seed)(s.food) });
   if (x.trains >= 2) l.push({ k: "ex", t: `${x.trains} treinos esta semana. ${pick(EX[g], x.seed)}` });

@@ -9,7 +9,7 @@ Demonstração sem conta: https://fituptogether.github.io/app/?demo=1
 
 1. Apresentação e conta (Google ou email).
 2. Plano e pagamento **simulado**. Aceita qualquer número com formato de cartão. Os dados do cartão não saem do ecrã nem são guardados. `4000 0000 0000 0002` mostra um cartão recusado.
-3. A ativação fica em `activations/{uid}` com a chave `FITUPTOGETHER`.
+3. A conta fica ativa assim que o pagamento é validado. Fica guardado em `activations/{uid}`.
 4. Perguntas e metas. Quem já pagou entra direto na app.
 
 ## Ficheiros
@@ -19,7 +19,7 @@ Demonstração sem conta: https://fituptogether.github.io/app/?demo=1
 | `src/main.js` | Decide que ecrã abre |
 | `src/flow.js` | Apresentação, conta, pagamento e perguntas |
 | `src/app.js` | Hoje, Grupos, Amigos, Atividade e Perfil |
-| `src/calc.js` | Metas, sequências, medalhas e desafios |
+| `src/calc.js` | Metas, sequências, insígnias e desafios |
 | `src/journal.js` | Guarda os registos poupando a base de dados |
 | `src/medals.js` | Desenho das insígnias |
 | `src/coach.js` | Frases de motivação |
