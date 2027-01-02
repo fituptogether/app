@@ -33,7 +33,11 @@ export function sheet(html, { full = false, label = "Janela", cls = "", onClose 
   d.className = `sheet ${full ? "full" : ""} ${cls}`; d.setAttribute("aria-label", label);
   d.innerHTML = `<div class="sheet-in">${full ? "" : '<i class="grab"></i>'}${html}</div>`;
   document.body.append(d);
-  d.showModal();
+  // O foco vai para a janela e não para o primeiro campo: no telemóvel, isso puxava a janela
+  // para o sítio a meio da animação e abria logo o teclado. No computador o campo fica pronto a escrever.
+  d.tabIndex = -1; d.autofocus = true;
+  d.showModal(); d.focus({ preventScroll: true }); d.scrollTop = 0;
+  if (!full && matchMedia("(pointer:fine)").matches) $("input:not([type=radio],[type=checkbox])", d)?.focus({ preventScroll: true });
   let done = false;
   const close = () => {
     if (done) return; done = true; onClose?.();

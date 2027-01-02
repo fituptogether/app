@@ -113,6 +113,9 @@ export function challengeValue(type, logs) {
 
 const BAD = ["merda", "porra", "caralho", "foda-se", "fodasse", "puta", "cabrão", "cabrao", "paneleiro"];
 export const clean = (s) => BAD.reduce((t, w) => t.replace(new RegExp(w, "gi"), "•••"), String(s));
+/** Quando é que a pessoa pode voltar a trocar o @. Devolve null se já puder. */
+export const HANDLE_DAYS = 7;
+export const handleFree = (at, now = Date.now()) => at && at + HANDLE_DAYS * 864e5 > now ? at + HANDLE_DAYS * 864e5 : null;
 export const handle = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9_.]/g, "").slice(0, 20);
 export const trialLeft = (p, now = Date.now()) => {
   if (p.plan !== "trial") return null;

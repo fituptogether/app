@@ -70,6 +70,13 @@ export const store = {
     writes.forEach(([p, d]) => b.set(doc(db, p), d));
     return b.commit();
   },
+  /** Troca o @ de uma só vez: reserva o novo, liberta o antigo e atualiza o perfil. As regras só deixam de 7 em 7 dias. */
+  rename: (me, from, to) => {
+    const b = writeBatch(db), d = { username: to, handleAt: serverTimestamp() };
+    b.set(doc(db, `usernames/${to}`), { uid: me }); b.delete(doc(db, `usernames/${from}`));
+    b.update(doc(db, `profiles/${me}`), d); b.update(doc(db, `users/${me}`), d);
+    return b.commit();
+  },
   del: (path) => deleteDoc(doc(db, path)),
   watch: (path, o, cb, err) => onSnapshot(build(path, o), (s) => cb(s.docs.map(row)), err || console.warn),
   watchDoc: (path, cb, err) => onSnapshot(doc(db, path), (s) => cb(s.exists() ? row(s) : null), err || console.warn),

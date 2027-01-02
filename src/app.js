@@ -1,7 +1,7 @@
 // A app depois de entrar: cinco separadores e tudo o que abre a partir deles.
 import { S, store, mem, PRICE, PRIVACY, KEY } from "./state.js";
 import { $, $$, em, ic, esc, num, root, mascot, avatar, toast, sheet, ask, busy, oops, ring, bar, top, fields, message, COLORS } from "./ui.js";
-import { iso, shift, parse, monday, daysBetween, targets, sumDay, streak, best, badges, burn, stepKcal, EXERCISES, METRICS, SETS, CHALLENGES, challengeValue, chatRun, chatNext, clean, handle, trialLeft, GOALS, ACTIVITY } from "./calc.js";
+import { iso, shift, parse, monday, daysBetween, targets, sumDay, streak, best, badges, burn, stepKcal, EXERCISES, METRICS, SETS, CHALLENGES, challengeValue, chatRun, chatNext, clean, handle, handleFree, HANDLE_DAYS, trialLeft, GOALS, ACTIVITY } from "./calc.js";
 import { FOODS, searchLocal, searchOnline } from "./foods.js";
 import * as journal from "./journal.js";
 import { medal, locked } from "./medals.js";
@@ -62,7 +62,7 @@ function publish() {
     if (!S.me || !S.user || !journal.isReady()) return;
     const once = (k, v, go) => { const id = `pub-${uid()}-${k}`; if (mem.get(id) === v) return; mem.set(id, v); go().catch((e) => { mem.set(id, null); console.warn(e); }); };
     const md = Object.fromEntries(allBadges().filter((b) => b.level).map((b) => [b.key, b.level])), p = { name: S.me.name, username: S.me.username, ...(S.me.color ? { color: S.me.color } : {}), streaks: streaks(), medals: md };
-    once("profile", JSON.stringify(p), () => store.set(`profiles/${uid()}`, { ...p, updatedAt: store.now() }));
+    once("profile", JSON.stringify(p), () => store.set(`profiles/${uid()}`, { ...p, updatedAt: store.now() }, true));
     const week = monday(iso()), mine = S.logs.filter((l) => l.date >= week);
     S.groups.forEach((g) => { if (!g.challenge) return; const value = challengeValue(g.challenge.type, mine); once(g.id, `${week}${value}${g.challenge.type}`, () => store.set(`groups/${g.id}/progress/${uid()}`, { name: S.me.name, value, week })); });
   }, store.demo ? 300 : 15000);
@@ -411,8 +411,28 @@ function perfil() {
 }
 const upd = async (d) => { Object.assign(S.me, d); draw(); await store.set(U(), d, true); publish(); };
 function editSheet() {
-  const s = sheet(`<h2>Editar perfil</h2><form><label class="fl">Nome<input name="name" maxlength="40" value="${esc(S.me.name)}"></label><div class="fixed-at">${ic("lock", 18)}<span><b>@${esc(S.me.username)}</b><small>O teu @ é único e não muda. É com ele que te adicionam.</small></span></div><fieldset class="cols"><legend>Cor do perfil</legend>${COLORS.map((c, i) => `<label style="--c:${c}"><input type="radio" name="color" value="${c}" aria-label="Cor ${i + 1}" ${(S.me.color || COLORS[0]) === c ? "checked" : ""}><i></i></label>`).join("")}</fieldset><button class="btn">Guardar</button></form>`, { label: "Editar perfil" });
+  const s = sheet(`<h2>Editar perfil</h2><form><label class="fl">Nome<input name="name" maxlength="40" value="${esc(S.me.name)}"></label><div class="fixed-at"></div><fieldset class="cols"><legend>Cor do perfil</legend>${COLORS.map((c, i) => `<label style="--c:${c}"><input type="radio" name="color" value="${c}" aria-label="Cor ${i + 1}" ${(S.me.color || COLORS[0]) === c ? "checked" : ""}><i></i></label>`).join("")}</fieldset><button class="btn">Guardar</button></form>`, { label: "Editar perfil" });
+  const at = () => { const t = handleFree(S.me.handleAt); $(".fixed-at", s.el).innerHTML = `<span><b>@${esc(S.me.username)}</b><small>${t ? `Podes voltar a trocar a ${dayText(t)}.` : "É com ele que os teus amigos te adicionam."}</small></span>${t ? ic("lock", 18) : '<button type="button" class="btn pale sm" data-at>Trocar</button>'}`; const b = $("[data-at]", s.el); if (b) b.onclick = () => handleSheet(at); };
+  at();
   $("form", s.el).onsubmit = (e) => { e.preventDefault(); const f = fields(e.target); busy($(".btn", s.el), async () => { const n = f.name.trim(); if (n.length < 2) throw oops("O nome precisa de pelo menos 2 letras."); await upd({ name: n, color: f.color }); s.close(); toast("Perfil guardado"); }); };
+}
+const dayText = (t) => new Date(t).toLocaleDateString("pt-PT", { day: "numeric", month: "long" });
+/** Trocar o @. Cada @ só pode ser de uma pessoa, e só se troca uma vez por semana. */
+function handleSheet(done) {
+  const s = sheet(`<h2>Trocar o @</h2><p class="soft">Agora és @${esc(S.me.username)}. Usa letras, números, ponto ou _.</p><form novalidate><label class="fl">O teu novo @<span class="at"><i>@</i><input name="u" maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="o_teu_nome"></span></label><p class="err" role="alert"></p><button class="btn">Trocar</button><button type="button" class="btn ghost" data-close>Cancelar</button></form>`, { label: "Trocar o @" });
+  const i = $("[name=u]", s.el), err = $(".err", s.el);
+  i.oninput = () => { i.value = handle(i.value); err.textContent = ""; };
+  $("form", s.el).onsubmit = (e) => { e.preventDefault(); busy($("form .btn", s.el), async () => {
+    const u = handle(i.value), old = S.me.username, no = (m) => { err.textContent = m; };
+    if (u.length < 3) return no("O @ precisa de pelo menos 3 letras ou números.");
+    if (u === old) return no("Esse já é o teu @.");
+    if (!navigator.onLine) return no("Precisas de internet para trocar o @.");
+    const taken = async () => { const x = await store.get(`usernames/${u}`); return x && x.uid !== uid(); };
+    if (await taken()) return no(`@${u} já é de outra pessoa. Experimenta outro.`);
+    if (!(await ask(`Trocar para @${u}?`, `Tens a certeza? Vais ficar com este @ durante ${HANDLE_DAYS} dias e só o podes trocar outra vez a ${dayText(Date.now() + HANDLE_DAYS * 864e5)}. Os teus amigos e grupos ficam iguais, e @${old} fica livre para outra pessoa.`, "Sim, trocar", false))) return;
+    try { await store.rename(uid(), old, u); } catch (x) { return no(x.code === "permission-denied" && await taken() ? `@${u} já é de outra pessoa. Experimenta outro.` : message(x)); }
+    Object.assign(S.me, { username: u, handleAt: Date.now() }); draw(); publish(); done(); s.close(); toast(`Agora és @${u}`);
+  }); };
 }
 function goalsSheet() {
   const g = goals(), s = sheet(`<h2>As tuas metas</h2><p class="soft">Já vêm calculadas para ti. Ajusta o que quiseres.</p><form><div class="row2"><label class="fl">Calorias<input name="kcal" inputmode="numeric" value="${g.kcal}"></label><label class="fl">Água (ml)<input name="water" inputmode="numeric" value="${g.water}"></label></div><div class="row3"><label class="fl">Proteína<input name="p" inputmode="numeric" value="${g.p}"></label><label class="fl">Hidratos<input name="c" inputmode="numeric" value="${g.c}"></label><label class="fl">Gordura<input name="f" inputmode="numeric" value="${g.f}"></label></div><label class="fl">Passos<input name="steps" inputmode="numeric" value="${g.steps}"></label><button class="btn">Guardar</button><button type="button" class="link" data-auto>Voltar às metas calculadas</button></form>`, { label: "Metas" });

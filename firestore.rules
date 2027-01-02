@@ -39,18 +39,24 @@ service cloud.firestore {
     match /profiles/{u} {
       allow read: if signed();
       allow create, update: if signed() && me() == u
-        && request.resource.data.keys().hasOnly(['name', 'username', 'color', 'streaks', 'medals', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['name', 'username', 'color', 'streaks', 'medals', 'updatedAt', 'handleAt'])
         && request.resource.data.name.size() <= 40
-        // o @ tem de ser o que a pessoa reservou e nunca muda
-        && get(/databases/$(db)/documents/usernames/$(request.resource.data.username)).data.uid == me()
-        && (resource == null || resource.data.username == request.resource.data.username);
+        // o @ tem de ser o que a pessoa reservou e só se troca uma vez por semana
+        && getAfter(/databases/$(db)/documents/usernames/$(request.resource.data.username)).data.uid == me()
+        && (resource == null ? !('handleAt' in request.resource.data)
+          : resource.data.username == request.resource.data.username
+            ? request.resource.data.get('handleAt', null) == resource.data.get('handleAt', null)
+            : request.resource.data.handleAt == request.time
+              && (!('handleAt' in resource.data) || request.time > resource.data.handleAt + duration.value(7, 'd')));
       allow delete: if signed() && me() == u;
     }
     // Um @ só pode ser de uma pessoa: criar por cima de outro é recusado.
     match /usernames/{n} {
       allow get: if signed();
       allow create: if signed() && request.resource.data.uid == me()
-        && !exists(/databases/$(db)/documents/profiles/$(me()));
+        && n.matches('^[a-z0-9_.]{3,20}$')
+        && (!exists(/databases/$(db)/documents/profiles/$(me()))
+          || getAfter(/databases/$(db)/documents/profiles/$(me())).data.username == n);
       allow delete: if signed() && resource.data.uid == me();
     }
 

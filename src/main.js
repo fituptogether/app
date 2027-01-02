@@ -42,7 +42,7 @@ const taken = await store.get(`usernames/${a.username}`);
   else if (taken.uid !== uid) throw oops(TAKEN);
   const me = { ...a, startWeight: before.startWeight || a.weight, consentAt: now, createdAt: before.createdAt || now, v: before.v || 2, seen: before.seen || {}, remind: { on: false, every: 2, until: 21 } };
   await store.set(`users/${uid}`, me, true);
-  await store.set(`profiles/${uid}`, { name: a.name, username: a.username, streaks: {}, updatedAt: now });
+  await store.set(`profiles/${uid}`, { name: a.name, username: a.username, streaks: {}, updatedAt: now }, true);
   S.me = { ...before, ...me }; location.hash = "hoje"; startApp(true);
 }
 function broken(e) {

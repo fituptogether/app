@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { targets, streak, best, shift, monday, burn, sumDay, badges, challengeValue, clean, handle, trialLeft, iso } from "../src/calc.js";
+import { targets, streak, best, shift, monday, burn, sumDay, badges, challengeValue, clean, handle, handleFree, trialLeft, iso } from "../src/calc.js";
 
 test("metas: défice moderado e macros batem com as calorias", () => {
   const p = { weight: 80, height: 180, birth: 2000, sex: "m", activity: "media" };
@@ -48,4 +48,11 @@ test("texto e plano", () => {
   assert.equal(trialLeft({ plan: "trial", trialEnds: 10 * 864e5 }, 7 * 864e5), 3);
   assert.equal(trialLeft({ plan: "month" }), null);
   assert.match(iso(), /^\d{4}-\d\d-\d\d$/);
+});
+
+test("o @ só se troca de 7 em 7 dias", () => {
+  const t = Date.UTC(2027, 0, 2);
+  assert.equal(handleFree(undefined, t), null);
+  assert.equal(handleFree(t, t + 6 * 864e5), t + 7 * 864e5);
+  assert.equal(handleFree(t, t + 7 * 864e5), null);
 });

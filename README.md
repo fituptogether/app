@@ -42,7 +42,7 @@ Cada alteração no ramo `main` é publicada sozinha no GitHub Pages.
 
 As regras de `firestore.rules` têm de ser publicadas em Firestore Database, Regras.
 Os registos ficam num documento por mês e são gravados em conjunto, no máximo a cada 5 segundos.
-Cada @ é único: fica reservado em `usernames` e não pode mudar.
+Cada @ é único: fica reservado em `usernames`. Pode ser trocado uma vez por semana, e as regras recusam antes disso.
 Limites: 1 mensagem por segundo e 1 pagamento a cada 10 segundos por pessoa. No ecrã de pagamento há ainda 5 tentativas a cada 10 minutos.
 
 ## Fotografia do prato

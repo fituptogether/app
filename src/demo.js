@@ -77,6 +77,7 @@ export const store = {
   update: async (p, d) => { D.docs[p] = apply(D.docs[p], d, true); ping(); },
   add: async (p, d) => { const id = uid(); D.docs[`${p}/${id}`] = apply({}, d); ping(); return id; },
   limited: async (kind, me, writes) => { for (const [p, d] of writes) D.docs[p] = apply({}, d); ping(); },
+  rename: async (me, from, to) => { await wait(300); const d = { username: to, handleAt: Date.now() }; D.docs[`usernames/${to}`] = { uid: me }; delete D.docs[`usernames/${from}`]; for (const p of [`profiles/${me}`, `users/${me}`]) D.docs[p] = { ...D.docs[p], ...d }; ping(); },
   newId: () => uid(),
   del: async (p) => { delete D.docs[p]; ping(); },
   delMany: async (ps) => { ps.forEach((p) => delete D.docs[p]); ping(); },
